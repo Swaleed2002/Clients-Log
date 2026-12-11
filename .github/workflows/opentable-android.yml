@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'opentable-source-part-*'
+      - 'restaurant-system-source.tar.gz.b64'
       - '.github/workflows/opentable-android.yml'
 jobs:
   build:
@@ -15,31 +15,32 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
       - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Extract application source
+      - name: Extract source
         run: |
-          cat opentable-source-part-* | base64 -d | tar -xz -C "$RUNNER_TEMP"
+          mkdir source
+          base64 -d restaurant-system-source.tar.gz.b64 | tar -xz -C source
       - name: Test backend
+        working-directory: source
         run: |
-          cd "$RUNNER_TEMP"
           pip install -r requirements.txt
           python tests/test_api.py
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        working-directory: ${{ runner.temp }}/android
+      - name: Build Android APK
+        working-directory: source/android
         run: gradle --no-daemon assembleDebug
       - name: Verify APK
-        run: test -s "$RUNNER_TEMP/android/app/build/outputs/apk/debug/app-debug.apk"
+        run: |
+          test -s source/android/app/build/outputs/apk/debug/app-debug.apk
+          file source/android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: opentable-ops-debug-apk
-          path: ${{ runner.temp }}/android/app/build/outputs/apk/debug/app-debug.apk
+          path: source/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
